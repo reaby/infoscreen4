@@ -19,7 +19,7 @@ The editor (`/admin/editor`) is a visual canvas built on Fabric.js. Slides are s
 | Group | Tools |
 |:--|:--|
 | **File** | New slide, Load slide, Save slide, Show once on display, Back to admin |
-| **Insert** | Add Text, Add Rectangle, Add Image from file, Add Video from file |
+| **Insert** | Add Text, Add Rectangle, Add Image from file, Add Video from file, Pen |
 | **Text** | Font, Font size, Font weight, Italic, Underline, Align left / center / right / justify |
 | **Style** | Fill color, Stroke color, Stroke width, Border radius |
 | **Arrange** | Align left / right edges, Center horizontally / vertically / both |
@@ -29,6 +29,12 @@ The editor (`/admin/editor`) is a visual canvas built on Fabric.js. Slides are s
 
 {: .tip }
 Editor slides are shared. If a slide is used in several bundles, saving it changes it in all of them.
+
+## Drawing with the pen
+
+Click **Pen** to draw freehand on the canvas. It draws with the toolbar's **Stroke color** and **Stroke width**, which you can change while drawing. Click **Pen** again or press <kbd>Esc</kbd> to stop.
+
+Each stroke becomes its own object: select it to move, scale, rotate or recolor it like any other object. **Double-click** a stroke to edit its points and curve handles; double-click again or select something else to return to the normal handles.
 
 ## Show once on display
 

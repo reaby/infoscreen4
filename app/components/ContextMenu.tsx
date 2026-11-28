@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import * as fabric from "fabric";
 import { FabricVideo } from "./FabricVideo";
+import { deleteActiveObjects } from "./fabricSelection";
+import { fitObjectToSlide, isMediaObject, MediaFitMode, SlideSize } from "./fabricMediaFit";
 import "../styles/contextmenu.css";
 
 interface ContextMenuProps {
@@ -11,6 +13,7 @@ interface ContextMenuProps {
     visible: boolean;
     onClose: () => void;
     canvas: fabric.Canvas | null;
+    getSlideSize: () => SlideSize;
 }
 
 export default function ContextMenu({
@@ -19,9 +22,10 @@ export default function ContextMenu({
     visible,
     onClose,
     canvas,
+    getSlideSize,
 }: ContextMenuProps) {
     const menuRef = useRef<HTMLDivElement>(null);
-    const [submenuOpen, setSubmenuOpen] = useState(false);
+    const [openSubmenu, setOpenSubmenu] = useState<"arrange" | "resize" | null>(null);
 
     useEffect(() => {
         const handleClickOutside = (e: MouseEvent) => {
@@ -71,13 +75,17 @@ export default function ContextMenu({
         onClose();
     };
 
+    // Only a single image or video; inside a multi-selection positions are group-relative.
+    const selectedMedia = canvas.getActiveObject();
+    const canFitMedia = isMediaObject(selectedMedia);
+
+    const handleFitMedia = (mode: MediaFitMode) => {
+        if (isMediaObject(selectedMedia)) fitObjectToSlide(canvas, selectedMedia, getSlideSize(), mode);
+        onClose();
+    };
+
     const handleDelete = () => {
-        const activeObjects = canvas.getActiveObjects();
-        if (!activeObjects || activeObjects.length == 0) return;
-        for (const activeObject of activeObjects) {
-            canvas.remove(activeObject);
-        }
-        canvas.requestRenderAll();
+        deleteActiveObjects(canvas);
         onClose();
     };
 
@@ -133,13 +141,13 @@ export default function ContextMenu({
             <div className="context-menu-separator" />
             <div
                 className="context-menu-submenu-wrapper"
-                onMouseEnter={() => setSubmenuOpen(true)}
-                onMouseLeave={() => setSubmenuOpen(false)}
+                onMouseEnter={() => setOpenSubmenu("arrange")}
+                onMouseLeave={() => setOpenSubmenu(null)}
             >
                 <button className="context-menu-item context-menu-submenu-trigger">
                     Arrange ▶
                 </button>
-                {submenuOpen && (
+                {openSubmenu === "arrange" && (
                     <div className="context-menu-submenu">
                         <button onClick={handleBringToFront} className="context-menu-item">
                             Bring to Front
@@ -156,6 +164,27 @@ export default function ContextMenu({
                     </div>
                 )}
             </div>
+            {canFitMedia && (
+                <div
+                    className="context-menu-submenu-wrapper"
+                    onMouseEnter={() => setOpenSubmenu("resize")}
+                    onMouseLeave={() => setOpenSubmenu(null)}
+                >
+                    <button className="context-menu-item context-menu-submenu-trigger">
+                        Resize ▶
+                    </button>
+                    {openSubmenu === "resize" && (
+                        <div className="context-menu-submenu">
+                            <button onClick={() => handleFitMedia("fit")} className="context-menu-item">
+                                Fit to Screen
+                            </button>
+                            <button onClick={() => handleFitMedia("fill")} className="context-menu-item">
+                                Fill Screen
+                            </button>
+                        </div>
+                    )}
+                </div>
+            )}
             <div className="context-menu-separator" />
             <button
                 onClick={handleDelete}

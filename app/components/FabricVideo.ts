@@ -50,6 +50,27 @@ export class FabricVideo extends fabric.FabricImage {
         if (videoEl instanceof HTMLVideoElement) releaseVideoElement(videoEl);
     }
 
+    /**
+     * Creates a looping, muted video object sized to the video's own resolution, so it keeps
+     * its aspect ratio. Rejects when the file can't be loaded as a video.
+     */
+    static async fromURL(url: string, options: FabricVideoOptions = {}): Promise<FabricVideo> {
+        const videoEl = createVideoElement(url, true, true);
+        await waitForVideoMetadata(videoEl);
+        // Fabric crops the source by the element's size, so it must match the video's pixels.
+        videoEl.width = videoEl.videoWidth;
+        videoEl.height = videoEl.videoHeight;
+        videoEl.play().catch(() => {});
+        return new FabricVideo(videoEl, {
+            ...options,
+            videoSrc: url,
+            videoElWidth: videoEl.videoWidth,
+            videoElHeight: videoEl.videoHeight,
+            loop: true,
+            muted: true,
+        });
+    }
+
     // Called by Fabric's enlivenObjects during loadFromJSON
     static fromObject(options: any, _context?: any): Promise<FabricVideo> {
         const {
@@ -66,15 +87,9 @@ export class FabricVideo extends fabric.FabricImage {
             ...fabricProps
         } = options;
 
-        const videoEl = document.createElement("video");
-        const source = document.createElement("source");
-        source.src = videoSrc;
-        videoEl.appendChild(source);
-        videoEl.width = 1280;
-        videoEl.height = 720;
-        videoEl.loop = loop;
-        videoEl.muted = muted;
-        videoEl.playsInline = true;
+        const videoEl = createVideoElement(videoSrc, loop, muted);
+        videoEl.width = videoElWidth;
+        videoEl.height = videoElHeight;
         videoEl.play().catch(() => {});
 
         const instance = new FabricVideo(videoEl, {
@@ -88,6 +103,27 @@ export class FabricVideo extends fabric.FabricImage {
 
         return Promise.resolve(instance);
     }
+}
+
+function createVideoElement(src: string, loop: boolean, muted: boolean): HTMLVideoElement {
+    const videoEl = document.createElement("video");
+    const source = document.createElement("source");
+    source.src = src;
+    videoEl.appendChild(source);
+    videoEl.loop = loop;
+    videoEl.muted = muted;
+    videoEl.playsInline = true;
+    return videoEl;
+}
+
+function waitForVideoMetadata(videoEl: HTMLVideoElement): Promise<void> {
+    return new Promise((resolve, reject) => {
+        videoEl.addEventListener("loadedmetadata", () => resolve(), { once: true });
+        // A <source> child reports load failures on itself, not on the <video>.
+        videoEl.querySelector("source")?.addEventListener("error", () => reject(new Error("Could not load video")), { once: true });
+        videoEl.addEventListener("error", () => reject(new Error("Could not load video")), { once: true });
+        videoEl.load();
+    });
 }
 
 /**

@@ -1,19 +1,24 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import * as fabric from "fabric";
 import { RgbaColorPicker } from "react-colorful";
 import type { RgbaColor } from "react-colorful";
-import { AlignLeft, AlignCenter, AlignRight, AlignJustify, AlignHorizontalJustifyCenter, AlignVerticalJustifyCenter, Crosshair, AlignStartVertical, AlignEndVertical, Undo2, Redo2, Italic, Underline, RectangleHorizontal, Type, ZoomIn, ZoomOut, Maximize2, HelpCircle, Trash2, Save, FolderOpen, FilePlus, ChevronDown, ImageIcon, Film, ArrowLeft, FolderPlus, MonitorUp } from "lucide-react";
+import { AlignLeft, AlignCenter, AlignRight, AlignJustify, AlignHorizontalJustifyCenter, AlignVerticalJustifyCenter, Crosshair, AlignStartVertical, AlignEndVertical, Undo2, Redo2, Italic, Underline, RectangleHorizontal, Type, ZoomIn, ZoomOut, Maximize2, HelpCircle, Trash2, Save, FolderOpen, FilePlus, ChevronDown, ImageIcon, Film, ArrowLeft, FolderPlus, MonitorUp, PenLine } from "lucide-react";
 import SlidePickerModal from "./SlidePickerModal";
 import FileManagerDialog from "./FileManagerDialog";
 import FontManagerDialog from "./FontManagerDialog";
 import ShowOnceDialog from "./ShowOnceDialog";
 import { loadFabricJsonSafely, sanitizeCanvasJson } from "./fabricLoadHelpers";
 import { FabricVideo } from "./FabricVideo";
+import { DEFAULT_PEN_WIDTH, setPenStroke, startPen, stopPen } from "./fabricPen";
 import { useFontRegistry } from "../hooks/useFontRegistry";
 import { loadFontsIntoDocument } from "../lib/loadCustomFonts";
+
+// Fully transparent: the object is drawn without fill or stroke.
+const NO_COLOR: RgbaColor = { r: 0, g: 0, b: 0, a: 0 };
+const DEFAULT_PEN_COLOR: RgbaColor = { r: 239, g: 68, b: 68, a: 1 }; // #ef4444, the red preset
 
 interface ToolbarProps {
     canvas: fabric.Canvas | null;
@@ -55,6 +60,8 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
     const [slidePickerOpen, setSlidePickerOpen] = useState(false);
     const [mediaPickerMode, setMediaPickerMode] = useState<"image" | "video" | null>(null);
     const [showOnceOpen, setShowOnceOpen] = useState(false);
+    const [penActive, setPenActive] = useState(false);
+    const penStrokeRef = useRef({ color: DEFAULT_PEN_COLOR, width: DEFAULT_PEN_WIDTH });
     const [bundleSize, setBundleSize] = useState({ width: 1920, height: 1080 });
 
     const isVideoFile = (name: string) => /\.(mp4|webm|ogg)$/i.test(name);
@@ -155,6 +162,7 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
         }
     };
     const hexToRgba = (hex: string): RgbaColor => parseToRgba(hex) ?? { r: 0, g: 0, b: 0, a: 1 };
+    const swatchClassName = (color: RgbaColor) => `toolbar-color-swatch-inner${color.a === 0 ? " toolbar-color-none" : ""}`;
     const fillDropdownRef = useRef<HTMLDivElement>(null);
     const strokeDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -181,9 +189,11 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
                 return;
             }
             const fill = obj.get("fill");
-            if (typeof fill === "string") { const c = parseToRgba(fill); if (c) setFillColor(c); }
+            if (fill == null) setFillColor(NO_COLOR);
+            else if (typeof fill === "string") { const c = parseToRgba(fill); if (c) setFillColor(c); }
             const stroke = obj.get("stroke");
-            if (typeof stroke === "string") { const c = parseToRgba(stroke); if (c) setStrokeColor(c); }
+            if (stroke == null) setStrokeColor(NO_COLOR);
+            else if (typeof stroke === "string") { const c = parseToRgba(stroke); if (c) setStrokeColor(c); }
             setStrokeWidth(obj.get("strokeWidth") ?? 0);
 
             let radiusValue = 0;
@@ -209,14 +219,13 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
 
         canvas.on("selection:created", syncFromObject);
         canvas.on("selection:updated", syncFromObject);
-        canvas.on("selection:cleared", () => {
-            setRadiusEnabled(false);
-        });
+        const handleSelectionCleared = () => setRadiusEnabled(false);
+        canvas.on("selection:cleared", handleSelectionCleared);
 
         return () => {
             canvas.off("selection:created", syncFromObject);
             canvas.off("selection:updated", syncFromObject);
-            canvas.off("selection:cleared");
+            canvas.off("selection:cleared", handleSelectionCleared);
         };
     }, [canvas]);
 
@@ -289,30 +298,19 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
         canvas.requestRenderAll();
     };
 
-    const addVideoFromFile = (filename: string) => {
+    const addVideoFromFile = async (filename: string) => {
         if (!canvas) return;
         const fileUrl = `/api/files/videos/${encodeURIComponent(filename)}`;
-        const videoEl = document.createElement("video");
-        videoEl.src = fileUrl;
-        videoEl.loop = true;
-        videoEl.muted = true;
-        videoEl.playsInline = true;
-        videoEl.width = 1280;
-        videoEl.height = 720;
-        videoEl.play().catch(() => {});
-
         const center = canvas.getCenterPoint();
-        const video = new FabricVideo(videoEl, {
+        const video = await FabricVideo.fromURL(fileUrl, {
             left: center.x,
             top: center.y,
             originX: "center",
             originY: "center",
-            videoSrc: fileUrl,
-            videoElWidth: 1280,
-            videoElHeight: 720,
-            loop: true,
-            muted: true,
         });
+        // Keep the video's aspect ratio; shrink it to fit the slide when it is larger.
+        const fitScale = Math.min(1, bundleSize.width / video.width, bundleSize.height / video.height);
+        video.scale(fitScale);
         canvas.add(video);
         canvas.setActiveObject(video);
         canvas.requestRenderAll();
@@ -330,7 +328,7 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
         }
 
         if (!isVideoFile(filename)) return;
-        addVideoFromFile(filename);
+        await addVideoFromFile(filename);
     };
 
     const clearCanvas = () => {
@@ -372,10 +370,51 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
         canvas.requestRenderAll();
     };
 
+    // While the pen is on, the toolbar's stroke controls drive it. The pen remembers what it
+    // last drew with, so selecting objects in between doesn't change it.
+    const startDrawing = () => {
+        if (!canvas) return;
+        const { color, width } = penStrokeRef.current;
+        setStrokeColor(color);
+        setStrokeWidth(width);
+        startPen(canvas, { color: rgbaToString(color), width });
+        setPenActive(true);
+    };
+
+    const stopDrawing = useCallback(() => {
+        if (!canvas) return;
+        stopPen(canvas);
+        setPenActive(false);
+    }, [canvas]);
+
+    const updatePenStroke = (stroke: Partial<{ color: RgbaColor; width: number }>) => {
+        if (!canvas || !penActive) return;
+        const current = penStrokeRef.current;
+        // Remember only usable values: a transparent or zero-width pen draws nothing.
+        penStrokeRef.current = {
+            color: stroke.color && stroke.color.a > 0 ? stroke.color : current.color,
+            width: stroke.width && stroke.width > 0 ? stroke.width : current.width,
+        };
+        setPenStroke(canvas, {
+            color: rgbaToString(stroke.color ?? current.color),
+            width: stroke.width ?? current.width,
+        });
+    };
+
+    useEffect(() => {
+        if (!penActive) return;
+        const exitPenOnEscape = (e: KeyboardEvent) => {
+            if (e.key === "Escape") stopDrawing();
+        };
+        window.addEventListener("keydown", exitPenOnEscape);
+        return () => window.removeEventListener("keydown", exitPenOnEscape);
+    }, [penActive, stopDrawing]);
+
     const handleStrokeColorChange = (color: RgbaColor) => {
         setStrokeColor(color);
         const css = rgbaToString(color);
         if (!canvas) return;
+        updatePenStroke({ color });
         const activeObject = canvas.getActiveObject();
         if (!activeObject) return;
         if (activeObject instanceof fabric.Textbox) {
@@ -399,6 +438,7 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
     const handleStrokeWidthChange = (width: number) => {
         setStrokeWidth(width);
         if (!canvas) return;
+        updatePenStroke({ width });
         const activeObject = canvas.getActiveObject();
         if (!activeObject) return;
         activeObject.set({ strokeWidth: width, paintFirst: "stroke" });
@@ -550,6 +590,7 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
             <button onClick={onUndo} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Undo (Ctrl+Z)"><Undo2 size={15} /></button>
             <button onClick={onRedo} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Redo (Ctrl+Y)"><Redo2 size={15} /></button>
             <div className="toolbar-separator" />
+            <button onClick={penActive ? stopDrawing : startDrawing}className={`toolbar-btn toolbar-btn-icon${penActive ? " toolbar-btn-active" : ""}`} disabled={!canvas} title={penActive ? "Stop drawing (Esc)" : "Pen: draw freehand with the stroke color and width"}><PenLine size={15} /></button>
             <button onClick={addRectangle} className="toolbar-btn toolbar-btn-icon" title="Add Rectangle"><RectangleHorizontal size={15} /></button>
             <button onClick={addText} className="toolbar-btn toolbar-btn-icon" title="Add Text"><Type size={15} /></button>
             <button onClick={() => setMediaPickerMode("image")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Add Image from file"><ImageIcon size={15} /></button>
@@ -572,11 +613,12 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
                 <label className="toolbar-label">Fill</label>
                 <div className="toolbar-presets-dropdown" ref={fillDropdownRef}>
                     <button className="toolbar-color-swatch" onClick={() => setFillPresetsOpen(o => !o)} disabled={!canvas} title="Fill color">
-                        <span className="toolbar-color-swatch-inner" style={{ background: rgbaToString(fillColor) }} />
+                        <span className={swatchClassName(fillColor)} style={{ background: rgbaToString(fillColor) }} />
                     </button>
                     {fillPresetsOpen && (
                         <div className="toolbar-presets-popover">
                             <RgbaColorPicker color={fillColor} onChange={handleColorChange} />
+                            <button className="toolbar-color-none-btn" onClick={() => { handleColorChange(NO_COLOR); setFillPresetsOpen(false); }}><span className="toolbar-color-none" /> None</button>
                             <div className="toolbar-color-presets">
                                 {colorPresets.map((color) => (
                                     <button key={color} className="toolbar-color-preset" style={{ "--preset-color": color } as React.CSSProperties} onClick={() => { handleColorChange(hexToRgba(color)); setFillPresetsOpen(false); }} title={color} />
@@ -590,11 +632,12 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
                 <label className="toolbar-label">Stroke</label>
                 <div className="toolbar-presets-dropdown" ref={strokeDropdownRef}>
                     <button className="toolbar-color-swatch" onClick={() => setStrokePresetsOpen(o => !o)} disabled={!canvas} title="Stroke color">
-                        <span className="toolbar-color-swatch-inner" style={{ background: rgbaToString(strokeColor) }} />
+                        <span className={swatchClassName(strokeColor)} style={{ background: rgbaToString(strokeColor) }} />
                     </button>
                     {strokePresetsOpen && (
                         <div className="toolbar-presets-popover">
                             <RgbaColorPicker color={strokeColor} onChange={handleStrokeColorChange} />
+                            <button className="toolbar-color-none-btn" onClick={() => { handleStrokeColorChange(NO_COLOR); setStrokePresetsOpen(false); }}><span className="toolbar-color-none" /> None</button>
                             <div className="toolbar-color-presets">
                                 {colorPresets.map((color) => (
                                     <button key={color} className="toolbar-color-preset" style={{ "--preset-color": color } as React.CSSProperties} onClick={() => { handleStrokeColorChange(hexToRgba(color)); setStrokePresetsOpen(false); }} title={color} />

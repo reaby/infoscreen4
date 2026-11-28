@@ -1460,30 +1460,31 @@ export default function AdminDashboard() {
                                         {previewPosition + 1} / {eligibleSlides.length} in <strong>{selectedBundle}</strong>
                                     </span>
                                 )}
+
+                                <span className="admin-preview-bar-spacer" />
+
                                 {selectedBundle && selectedSlide && (
                                     previewEntry?.type === "website" ? (
-                                        <button className="admin-nav-btn" onClick={() => handleRenameSlide(selectedBundle, selectedSlide)}>
-                                            <Pencil size={13} /> Edit URL
+                                        <button className="admin-nav-btn admin-take-sized" onClick={() => handleRenameSlide(selectedBundle, selectedSlide)}>
+                                            <Pencil size={17} /> Edit URL
                                         </button>
                                     ) : previewEntry?.type === "video" ? (
-                                        <button className="admin-nav-btn" onClick={() => setMediaSlidePicker({ kind: "video", target: selectedSlide })}>
-                                            <Video size={13} /> Replace Video
+                                        <button className="admin-nav-btn admin-take-sized" onClick={() => setMediaSlidePicker({ kind: "video", target: selectedSlide })}>
+                                            <Video size={17} /> Replace Video
                                         </button>
                                     ) : previewEntry?.type === "image" ? (
-                                        <button className="admin-nav-btn" onClick={() => setMediaSlidePicker({ kind: "image", target: selectedSlide })}>
-                                            <ImageIcon size={13} /> Replace Image
+                                        <button className="admin-nav-btn admin-take-sized" onClick={() => setMediaSlidePicker({ kind: "image", target: selectedSlide })}>
+                                            <ImageIcon size={17} /> Replace Image
                                         </button>
                                     ) : (
                                         <Link
                                             href={`/admin/editor?bundle=${encodeURIComponent(selectedBundle)}&slide=${encodeURIComponent(selectedSlide)}`}
-                                            className="admin-nav-btn"
+                                            className="admin-nav-btn admin-take-sized"
                                         >
-                                            <Pencil size={13} /> Edit slide
+                                            <Pencil size={17} /> Edit slide
                                         </Link>
                                     )
                                 )}
-
-                                <span className="admin-preview-bar-spacer" />
 
                                 {pendingTake ? (
                                     <div className="admin-take-confirm">

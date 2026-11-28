@@ -293,6 +293,38 @@ canvas {
     border-radius: 2px;
 }
 
+/* "No color" swatch: white with a red slash, like in most design tools. */
+.toolbar-color-none {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 2px;
+    background: linear-gradient(to top right, #fff calc(50% - 1.5px), #e53935 calc(50% - 1.5px), #e53935 calc(50% + 1.5px), #fff calc(50% + 1.5px)) !important;
+}
+
+.toolbar-color-swatch-inner.toolbar-color-none {
+    width: 100%;
+    height: 100%;
+}
+
+.toolbar-color-none-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 6px;
+    border: 1px solid var(--tb-border);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--tb-text);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.toolbar-color-none-btn:hover {
+    border-color: var(--tb-text-muted);
+}
+
 .toolbar-presets-popover .react-colorful {
     width: 100% !important;
 }
@@ -1652,6 +1684,16 @@ canvas {
     letter-spacing: 0.06em;
     text-transform: uppercase;
     cursor: pointer;
+}
+
+/* Secondary action beside Send to LIVE (Edit slide, Replace…): same size, neutral look. */
+.admin-nav-btn.admin-take-sized {
+    gap: 10px;
+    height: 44px;
+    padding: 0 22px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
 }
 
 .admin-take-btn:hover:not(:disabled) {

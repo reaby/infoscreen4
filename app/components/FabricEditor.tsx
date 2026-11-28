@@ -10,6 +10,8 @@ import ShortcutHelpPopup from "./ShortcutHelpPopup";
 import { disposeObjectsOnRemove, loadFabricJsonSafely, sanitizeCanvasJson } from "./fabricLoadHelpers";
 import { refreshTextMetrics } from "./fabricFonts";
 import { FabricVideo } from "./FabricVideo";
+import { enablePathPointEditing } from "./fabricPen";
+import { deleteActiveObjects } from "./fabricSelection";
 import "./fabricEnv"; // side-effect: frees the memory of elements Fabric disposes
 
 const isVideoFile = (name: string) => /\.(mp4|webm|ogg)$/i.test(name);
@@ -92,6 +94,8 @@ export default function FabricEditor({ initialBundle, initialSlide }: { initialB
         targetCanvas.calcOffset();
         targetCanvas.requestRenderAll();
     }, []);
+
+    const getSlideSize = useCallback(() => sizeRef.current, []);
 
     const fitToBundle = useCallback((targetCanvas: fabric.Canvas) => {
         const viewportWidth = targetCanvas.getWidth();
@@ -534,7 +538,7 @@ export default function FabricEditor({ initialBundle, initialSlide }: { initialB
                 case "Delete":
                 case "Backspace":
                     e.preventDefault();
-                    canvas.remove(activeObject);
+                    deleteActiveObjects(canvas);
 
                     break;
             }
@@ -606,6 +610,7 @@ export default function FabricEditor({ initialBundle, initialSlide }: { initialB
         canvas.on("object:modified", saveSnapshot);
         // Undo/redo restore from JSON snapshots, so removed objects are never re-added.
         const stopDisposingRemoved = disposeObjectsOnRemove(canvas);
+        const stopPathPointEditing = enablePathPointEditing(canvas);
 
         // Drive video frame updates until the editor unmounts.
         let rendering = true;
@@ -631,6 +636,7 @@ export default function FabricEditor({ initialBundle, initialSlide }: { initialB
             canvas.off("object:removed", saveSnapshot);
             canvas.off("object:modified", saveSnapshot);
             stopDisposingRemoved();
+            stopPathPointEditing();
             canvas.dispose();
         };
     }, [fitToBundle, resizeCanvasToContainer, syncBackgroundLayer, updateScrollbars, zoomCanvasToCenter]);
@@ -884,6 +890,7 @@ export default function FabricEditor({ initialBundle, initialSlide }: { initialB
                 y={contextMenu.y}
                 onClose={() => setContextMenu({ ...contextMenu, visible: false })}
                 canvas={canvas}
+                getSlideSize={getSlideSize}
             />
             {showHelp && (
                 <ShortcutHelpPopup onClose={() => setShowHelp(false)}>
