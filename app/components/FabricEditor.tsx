@@ -14,6 +14,11 @@ import "./fabricEnv"; // side-effect: frees the memory of elements Fabric dispos
 
 const isVideoFile = (name: string) => /\.(mp4|webm|ogg)$/i.test(name);
 
+/** True when a key event comes from a form field, so editor shortcuts must not hijack it. */
+const isEditableTarget = (target: EventTarget | null): boolean =>
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
 // Each undo step holds a full copy of the slide JSON.
 const MAX_HISTORY = 100;
 
@@ -23,7 +28,7 @@ export default function FabricEditor({ initialBundle, initialSlide }: { initialB
     const bgLayerRef = useRef<HTMLDivElement | null>(null);
     const sizeRef = useRef({ width: 1920, height: 1080 });
     const [canvas, setCanvas] = useState<fabric.Canvas | null>(null);
-    const [showBackground, setShowBackground] = useState(false);
+    const [showBackground, setShowBackground] = useState(true);
     const [bundleBackground, setBundleBackground] = useState<{ color?: string; file?: string }>({});
     const [zoomLevel, setZoomLevel] = useState(1);
     const [showHelp, setShowHelp] = useState(false);
@@ -436,7 +441,7 @@ export default function FabricEditor({ initialBundle, initialSlide }: { initialB
             if (e.ctrlKey || e.metaKey) {
                 ctrlModRef.current = true;
             }
-            if (textEditRef.current) return;
+            if (textEditRef.current || isEditableTarget(e.target)) return;
 
             switch (e.key) {
                 case " ":
@@ -531,7 +536,7 @@ export default function FabricEditor({ initialBundle, initialSlide }: { initialB
             if (e.key === "Control" || e.key === "Meta") {
                 ctrlModRef.current = false;
             }
-            if (e.key === " ") {
+            if (e.key === " " && panningRef.current) {
                 panningRef.current = false;
                 canvas.defaultCursor = "default";
                 canvas.requestRenderAll()
@@ -757,7 +762,9 @@ export default function FabricEditor({ initialBundle, initialSlide }: { initialB
                         )
                     ) : bundleBackground.color ? (
                         <div className="editor-bg-color" style={{ background: bundleBackground.color }} />
-                    ) : null}
+                    ) : (
+                        <div className="editor-bg-checker" />
+                    )}
                 </div>
                 <canvas
                     ref={canvasRef}
