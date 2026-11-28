@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as fabric from "fabric";
-import { FabricVideo } from "./FabricVideo";
-import { deleteActiveObjects } from "./fabricSelection";
+import { deleteActiveObjects, duplicateActiveObjects } from "./fabricSelection";
+import { changeSelectionOrder, OrderAction } from "./fabricOrder";
 import { fitObjectToSlide, isMediaObject, MediaFitMode, SlideSize } from "./fabricMediaFit";
 import "../styles/contextmenu.css";
 
@@ -25,7 +25,7 @@ export default function ContextMenu({
     getSlideSize,
 }: ContextMenuProps) {
     const menuRef = useRef<HTMLDivElement>(null);
-    const [openSubmenu, setOpenSubmenu] = useState<"arrange" | "resize" | null>(null);
+    const [openSubmenu, setOpenSubmenu] = useState<"order" | "resize" | null>(null);
 
     useEffect(() => {
         const handleClickOutside = (e: MouseEvent) => {
@@ -45,33 +45,7 @@ export default function ContextMenu({
     if (!visible || !canvas) return null;
 
     const handleDuplicate = async () => {
-        const activeObjects = canvas.getActiveObjects();
-        if (!activeObjects || activeObjects.length == 0) return;
-
-        for (const activeObject of activeObjects) {
-            try {
-                // `clone()` can fail for custom/media objects (e.g. FabricVideo).
-                // Use a type-aware fallback to avoid runtime crashes in Fabric internals.
-                let cloned: fabric.FabricObject;
-                const raw = activeObject.toObject();
-                if ((raw as { type?: string }).type === "FabricVideo") {
-                    cloned = await FabricVideo.fromObject(raw as Record<string, unknown>);
-                } else if ((raw as { type?: string }).type === "image") {
-                    cloned = await fabric.FabricImage.fromObject(raw as Record<string, unknown>);
-                } else {
-                    cloned = await activeObject.clone();
-                }
-
-                cloned.set({
-                    left: (cloned.left || 0) + 10,
-                    top: (cloned.top || 0) + 10,
-                });
-                canvas.add(cloned);
-            } catch {
-                // Ignore objects that cannot be duplicated safely.
-            }
-        }
-        canvas.requestRenderAll();
+        await duplicateActiveObjects(canvas);
         onClose();
     };
 
@@ -89,39 +63,8 @@ export default function ContextMenu({
         onClose();
     };
 
-    const handleBringToFront = () => {
-        const activeObject = canvas.getActiveObject();
-        if (!activeObject) return;
-
-        canvas.bringObjectToFront(activeObject);
-        canvas.requestRenderAll();
-        onClose();
-    };
-
-    const handleSendToBack = () => {
-        const activeObject = canvas.getActiveObject();
-        if (!activeObject) return;
-
-        canvas.sendObjectToBack(activeObject);
-        canvas.requestRenderAll();
-        onClose();
-    };
-
-    const handleSendForward = () => {
-        const activeObject = canvas.getActiveObject();
-        if (!activeObject) return;
-
-        canvas.bringObjectForward(activeObject);
-        canvas.requestRenderAll();
-        onClose();
-    };
-
-    const handleSendBackward = () => {
-        const activeObject = canvas.getActiveObject();
-        if (!activeObject) return;
-
-        canvas.sendObjectBackwards(activeObject);
-        canvas.requestRenderAll();
+    const handleOrder = (action: OrderAction) => {
+        changeSelectionOrder(canvas, action);
         onClose();
     };
 
@@ -141,24 +84,24 @@ export default function ContextMenu({
             <div className="context-menu-separator" />
             <div
                 className="context-menu-submenu-wrapper"
-                onMouseEnter={() => setOpenSubmenu("arrange")}
+                onMouseEnter={() => setOpenSubmenu("order")}
                 onMouseLeave={() => setOpenSubmenu(null)}
             >
                 <button className="context-menu-item context-menu-submenu-trigger">
-                    Arrange ▶
+                    Order ▶
                 </button>
-                {openSubmenu === "arrange" && (
+                {openSubmenu === "order" && (
                     <div className="context-menu-submenu">
-                        <button onClick={handleBringToFront} className="context-menu-item">
+                        <button onClick={() => handleOrder("front")} className="context-menu-item">
                             Bring to Front
                         </button>
-                        <button onClick={handleSendForward} className="context-menu-item">
+                        <button onClick={() => handleOrder("forward")} className="context-menu-item">
                             Send Forward
                         </button>
-                        <button onClick={handleSendBackward} className="context-menu-item">
+                        <button onClick={() => handleOrder("backward")} className="context-menu-item">
                             Send Backward
                         </button>
-                        <button onClick={handleSendToBack} className="context-menu-item">
+                        <button onClick={() => handleOrder("back")} className="context-menu-item">
                             Send to Back
                         </button>
                     </div>

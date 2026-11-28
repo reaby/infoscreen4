@@ -11,7 +11,7 @@ import { disposeObjectsOnRemove, loadFabricJsonSafely, sanitizeCanvasJson } from
 import { refreshTextMetrics } from "./fabricFonts";
 import { FabricVideo } from "./FabricVideo";
 import { enablePathPointEditing } from "./fabricPen";
-import { deleteActiveObjects } from "./fabricSelection";
+import { deleteActiveObjects, duplicateActiveObjects } from "./fabricSelection";
 import "./fabricEnv"; // side-effect: frees the memory of elements Fabric disposes
 
 const isVideoFile = (name: string) => /\.(mp4|webm|ogg)$/i.test(name);
@@ -478,6 +478,11 @@ export default function FabricEditor({ initialBundle, initialSlide }: { initialB
                     newZoom = 1;
                 }
                 zoomCanvasToCenter(canvas, newZoom);
+                return;
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+                e.preventDefault(); // the browser would bookmark the page
+                void duplicateActiveObjects(canvas);
                 return;
             }
             if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {

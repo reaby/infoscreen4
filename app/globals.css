@@ -103,13 +103,71 @@ canvas {
 
 .toolbar {
     display: flex;
-    gap: 6px;
-    padding: 6px 10px;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px 10px 6px;
     background-color: var(--tb-bg) !important;
     border-bottom: 1px solid var(--tb-bg-deep);
     margin-bottom: 0;
-    align-items: center;
+}
+
+/* Row 1: slide, history and view. Row 2: insert, style, text and arrange. */
+.toolbar-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
     flex-wrap: wrap;
+}
+
+.toolbar-row + .toolbar-row {
+    padding-top: 4px;
+    border-top: 1px solid var(--tb-divider);
+}
+
+.toolbar-row-spacer {
+    flex: 1;
+}
+
+/* A labelled tool group; groups are divided by a thin line on their left. */
+.toolbar-section {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-left: 8px;
+    border-left: 1px solid var(--tb-divider);
+}
+
+.toolbar-row > .toolbar-section:first-child {
+    padding-left: 0;
+    border-left: none;
+}
+
+.toolbar-section-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--tb-text-muted);
+    line-height: 1.2;
+    user-select: none;
+}
+
+.toolbar-section-tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.toolbar-section-divider {
+    width: 1px;
+    align-self: stretch;
+    margin: 2px 2px;
+    background-color: var(--tb-divider);
+}
+
+.toolbar-zoom-level {
+    min-width: 38px;
+    text-align: center;
 }
 
 .editor-root {
@@ -161,13 +219,6 @@ canvas {
     border-color: var(--tb-divider);
     cursor: not-allowed;
     opacity: 0.6;
-}
-
-.toolbar-separator {
-    width: 1px;
-    background-color: var(--tb-divider);
-    margin: 0 2px;
-    align-self: stretch;
 }
 
 .toolbar-color-picker-wrapper {
@@ -348,12 +399,6 @@ canvas {
 .toolbar-color-preset:disabled {
     cursor: not-allowed;
     opacity: 0.5;
-}
-
-.toolbar-group {
-    display: flex;
-    align-items: center;
-    gap: 4px;
 }
 
 .toolbar-btn-icon {

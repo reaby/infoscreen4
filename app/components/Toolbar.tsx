@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import * as fabric from "fabric";
 import { RgbaColorPicker } from "react-colorful";
 import type { RgbaColor } from "react-colorful";
-import { AlignLeft, AlignCenter, AlignRight, AlignJustify, AlignHorizontalJustifyCenter, AlignVerticalJustifyCenter, Crosshair, AlignStartVertical, AlignEndVertical, Undo2, Redo2, Italic, Underline, RectangleHorizontal, Type, ZoomIn, ZoomOut, Maximize2, HelpCircle, Trash2, Save, FolderOpen, FilePlus, ChevronDown, ImageIcon, Film, ArrowLeft, FolderPlus, MonitorUp, PenLine } from "lucide-react";
+import { AlignLeft, AlignCenter, AlignRight, AlignJustify, AlignHorizontalJustifyCenter, AlignVerticalJustifyCenter, Crosshair, AlignStartVertical, AlignEndVertical, Undo2, Redo2, Italic, Underline, RectangleHorizontal, Type, ZoomIn, ZoomOut, Maximize2, HelpCircle, Trash2, Save, FolderOpen, FilePlus, ChevronDown, ImageIcon, Film, ArrowLeft, FolderPlus, MonitorUp, PenLine, Settings2, Wallpaper, ArrowUpToLine, ArrowUp, ArrowDown, ArrowDownToLine, Shrink, Expand } from "lucide-react";
 import SlidePickerModal from "./SlidePickerModal";
 import FileManagerDialog from "./FileManagerDialog";
 import FontManagerDialog from "./FontManagerDialog";
 import ShowOnceDialog from "./ShowOnceDialog";
+import ToolbarSection from "./ToolbarSection";
+import { changeSelectionOrder } from "./fabricOrder";
+import { fitObjectToSlide, isMediaObject, MediaFitMode } from "./fabricMediaFit";
 import { loadFabricJsonSafely, sanitizeCanvasJson } from "./fabricLoadHelpers";
 import { FabricVideo } from "./FabricVideo";
 import { DEFAULT_PEN_WIDTH, setPenStroke, startPen, stopPen } from "./fabricPen";
@@ -46,6 +49,7 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
     const [strokeWidth, setStrokeWidth] = useState(0);
     const [borderRadius, setBorderRadius] = useState(0);
     const [radiusEnabled, setRadiusEnabled] = useState(false);
+    const [mediaSelected, setMediaSelected] = useState(false);
     const [fontFamily, setFontFamily] = useState("Montserrat");
     const [fontSize, setFontSize] = useState(24);
     const [fontWeight, setFontWeight] = useState("normal");
@@ -186,6 +190,7 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
             const obj = canvas.getActiveObject();
             if (!obj) {
                 setRadiusEnabled(false);
+                setMediaSelected(false);
                 return;
             }
             const fill = obj.get("fill");
@@ -207,6 +212,7 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
             }
             setBorderRadius(radiusValue);
             setRadiusEnabled(canRadius);
+            setMediaSelected(isMediaObject(obj));
 
             if (obj instanceof fabric.IText) {
                 setFontFamily(obj.get("fontFamily") ?? "Montserrat");
@@ -219,7 +225,10 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
 
         canvas.on("selection:created", syncFromObject);
         canvas.on("selection:updated", syncFromObject);
-        const handleSelectionCleared = () => setRadiusEnabled(false);
+        const handleSelectionCleared = () => {
+            setRadiusEnabled(false);
+            setMediaSelected(false);
+        };
         canvas.on("selection:cleared", handleSelectionCleared);
 
         return () => {
@@ -445,6 +454,12 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
         canvas.requestRenderAll();
     };
 
+    // Fits or fills the slide with the selected image or video.
+    const handleFitMedia = (mode: MediaFitMode) => {
+        const object = canvas?.getActiveObject();
+        if (canvas && isMediaObject(object)) fitObjectToSlide(canvas, object, bundleSize, mode);
+    };
+
     const handleBorderRadiusChange = (value: number) => {
         setBorderRadius(value);
         if (!canvas) return;
@@ -586,124 +601,137 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
     return (
         <>
         <div className="toolbar">
-            <button onClick={() => router.push("/admin")} className="toolbar-btn" title="Back to admin"><ArrowLeft size={15} /> Back to admin</button>
-            <button onClick={onUndo} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Undo (Ctrl+Z)"><Undo2 size={15} /></button>
-            <button onClick={onRedo} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Redo (Ctrl+Y)"><Redo2 size={15} /></button>
-            <div className="toolbar-separator" />
-            <button onClick={penActive ? stopDrawing : startDrawing}className={`toolbar-btn toolbar-btn-icon${penActive ? " toolbar-btn-active" : ""}`} disabled={!canvas} title={penActive ? "Stop drawing (Esc)" : "Pen: draw freehand with the stroke color and width"}><PenLine size={15} /></button>
-            <button onClick={addRectangle} className="toolbar-btn toolbar-btn-icon" title="Add Rectangle"><RectangleHorizontal size={15} /></button>
-            <button onClick={addText} className="toolbar-btn toolbar-btn-icon" title="Add Text"><Type size={15} /></button>
-            <button onClick={() => setMediaPickerMode("image")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Add Image from file"><ImageIcon size={15} /></button>
-            <button onClick={() => setMediaPickerMode("video")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Add Video from file"><Film size={15} /></button>
-            <div className="toolbar-separator" />
-            <button onClick={onZoomIn} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Zoom In"><ZoomIn size={15} /></button>
-            <button onClick={onZoomOut} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Zoom Out"><ZoomOut size={15} /></button>
-            <button onClick={onActualZoom} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Zoom 1x">1x</button>
-            <span className="toolbar-label">{Math.round((zoomLevel ?? 1) * 100)}%</span>
-            <button onClick={onResetZoom} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Fit to screen"><Maximize2 size={15} /></button>
-            <button onClick={onHelp} className="toolbar-btn toolbar-btn-icon" title="Shortcut help"><HelpCircle size={15} /></button>
-            <div className="toolbar-separator" />
-            <button
-                onClick={onToggleBackground}
-                className={`toolbar-btn toolbar-btn-icon${showBackground ? " toolbar-btn-active" : ""}`}
-                title={showBackground ? "Hide bundle background" : "Show bundle background"}
-            ><ImageIcon size={15} /></button>
-            <div className="toolbar-separator" />
-            <div className="toolbar-group">
-                <label className="toolbar-label">Fill</label>
-                <div className="toolbar-presets-dropdown" ref={fillDropdownRef}>
-                    <button className="toolbar-color-swatch" onClick={() => setFillPresetsOpen(o => !o)} disabled={!canvas} title="Fill color">
-                        <span className={swatchClassName(fillColor)} style={{ background: rgbaToString(fillColor) }} />
-                    </button>
-                    {fillPresetsOpen && (
-                        <div className="toolbar-presets-popover">
-                            <RgbaColorPicker color={fillColor} onChange={handleColorChange} />
-                            <button className="toolbar-color-none-btn" onClick={() => { handleColorChange(NO_COLOR); setFillPresetsOpen(false); }}><span className="toolbar-color-none" /> None</button>
-                            <div className="toolbar-color-presets">
-                                {colorPresets.map((color) => (
-                                    <button key={color} className="toolbar-color-preset" style={{ "--preset-color": color } as React.CSSProperties} onClick={() => { handleColorChange(hexToRgba(color)); setFillPresetsOpen(false); }} title={color} />
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                </div>
-            </div>
-            <div className="toolbar-group">
-                <label className="toolbar-label">Stroke</label>
-                <div className="toolbar-presets-dropdown" ref={strokeDropdownRef}>
-                    <button className="toolbar-color-swatch" onClick={() => setStrokePresetsOpen(o => !o)} disabled={!canvas} title="Stroke color">
-                        <span className={swatchClassName(strokeColor)} style={{ background: rgbaToString(strokeColor) }} />
-                    </button>
-                    {strokePresetsOpen && (
-                        <div className="toolbar-presets-popover">
-                            <RgbaColorPicker color={strokeColor} onChange={handleStrokeColorChange} />
-                            <button className="toolbar-color-none-btn" onClick={() => { handleStrokeColorChange(NO_COLOR); setStrokePresetsOpen(false); }}><span className="toolbar-color-none" /> None</button>
-                            <div className="toolbar-color-presets">
-                                {colorPresets.map((color) => (
-                                    <button key={color} className="toolbar-color-preset" style={{ "--preset-color": color } as React.CSSProperties} onClick={() => { handleStrokeColorChange(hexToRgba(color)); setStrokePresetsOpen(false); }} title={color} />
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                </div>
-                <input type="number" min={0} max={100} value={strokeWidth} onChange={(e) => handleStrokeWidthChange(Number(e.target.value))} className="toolbar-number-input" disabled={!canvas} title="Stroke width" />
-                <input type="number" min={0} max={200} value={borderRadius} onChange={(e) => handleBorderRadiusChange(Number(e.target.value))} className="toolbar-number-input" disabled={!canvas || !radiusEnabled} title="Border radius" placeholder="Radius" />
-            </div>
-            <div className="toolbar-separator" />
-            <div className="toolbar-group">
-                <button onClick={() => handleCenterObject("h")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Center Horizontally"><AlignHorizontalJustifyCenter size={15} /></button>
-                <button onClick={() => handleCenterObject("v")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Center Vertically"><AlignVerticalJustifyCenter size={15} /></button>
-                <button onClick={() => handleCenterObject("both")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Center Both"><Crosshair size={15} /></button>
-                <button onClick={() => handleAlignEdge("left")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Align Left Edges"><AlignStartVertical size={15} /></button>
-                <button onClick={() => handleAlignEdge("right")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Align Right Edges"><AlignEndVertical size={15} /></button>
-            </div>
-            <div className="toolbar-separator" />
-            <div className="toolbar-group">
-                <select value={fontFamily} onChange={(e) => handleFontFamily(e.target.value)} className="toolbar-select" disabled={!canvas}>
-                    {fontFamilies.map(f => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
-                </select>
-                <button onClick={() => setFontMgrOpen(true)} className="toolbar-btn toolbar-btn-icon" title="Manage fonts"><Type size={15} /></button>
-                <select value={fontWeight} onChange={(e) => handleFontWeight(e.target.value)} className="toolbar-select" disabled={!canvas} title="Font Weight">
-                    <option value="100">Thin (100)</option>
-                    <option value="200">Extra Light (200)</option>
-                    <option value="300">Light (300)</option>
-                    <option value="normal">Normal (400)</option>
-                    <option value="500">Medium (500)</option>
-                    <option value="600">Semi Bold (600)</option>
-                    <option value="bold">Bold (700)</option>
-                    <option value="800">Extra Bold (800)</option>
-                    <option value="900">Black (900)</option>
-                </select>
-                <input type="number" min={6} max={400} value={fontSize} onChange={(e) => handleFontSize(Number(e.target.value))} className="toolbar-number-input" disabled={!canvas} title="Font size" />
-                <button onClick={handleToggleItalic} className={`toolbar-btn toolbar-btn-icon${italic ? " toolbar-btn-active" : ""}`} disabled={!canvas} title="Italic"><Italic size={15} /></button>
-                <button onClick={handleToggleUnderline} className={`toolbar-btn toolbar-btn-icon${underline ? " toolbar-btn-active" : ""}`} disabled={!canvas} title="Underline"><Underline size={15} /></button>
-            </div>
-            <div className="toolbar-separator" />
-            <div className="toolbar-group">
-                <button onClick={() => handleTextAlign("left")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Align Left"><AlignLeft size={15} /></button>
-                <button onClick={() => handleTextAlign("center")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Align Center"><AlignCenter size={15} /></button>
-                <button onClick={() => handleTextAlign("right")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Align Right"><AlignRight size={15} /></button>
-                <button onClick={() => handleTextAlign("justify")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Justify"><AlignJustify size={15} /></button>
+            {/* Row 1: the slide as a whole — file, history and view */}
+            <div className="toolbar-row">
+                <button onClick={() => router.push("/admin")} className="toolbar-btn" title="Back to admin"><ArrowLeft size={15} /> Admin</button>
+                <ToolbarSection label="Slide">
+                    <div className="toolbar-bundle-select-wrapper">
+                        <select
+                            value={activeBundle}
+                            onChange={(e) => setActiveBundle(e.target.value)}
+                            className="toolbar-select"
+                            title="Active bundle"
+                        >
+                            {bundles.map((b) => <option key={b} value={b}>{b}</option>)}
+                        </select>
+                        <ChevronDown size={12} className="toolbar-bundle-chevron" />
+                    </div>
+                    <button onClick={handleNewBundle} className="toolbar-btn toolbar-btn-icon" title="New bundle"><FolderPlus size={15} /></button>
+                    <button onClick={clearCanvas} className="toolbar-btn toolbar-btn-icon" title="New slide"><FilePlus size={15} /></button>
+                    <button onClick={handleLoad} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Load slide"><FolderOpen size={15} /></button>
+                    <button onClick={handleSave} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Save slide"><Save size={15} /></button>
+                    <button onClick={() => setShowOnceOpen(true)} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Show once on display (not saved)"><MonitorUp size={15} /></button>
+                </ToolbarSection>
+                <ToolbarSection label="History">
+                    <button onClick={onUndo} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Undo (Ctrl+Z)"><Undo2 size={15} /></button>
+                    <button onClick={onRedo} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Redo (Ctrl+Y)"><Redo2 size={15} /></button>
+                </ToolbarSection>
+                <ToolbarSection label="View">
+                    <button onClick={onZoomOut} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Zoom Out"><ZoomOut size={15} /></button>
+                    <span className="toolbar-label toolbar-zoom-level">{Math.round((zoomLevel ?? 1) * 100)}%</span>
+                    <button onClick={onZoomIn} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Zoom In"><ZoomIn size={15} /></button>
+                    <button onClick={onActualZoom} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Zoom 1x">1x</button>
+                    <button onClick={onResetZoom} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Fit to screen"><Maximize2 size={15} /></button>
+                    <button
+                        onClick={onToggleBackground}
+                        className={`toolbar-btn toolbar-btn-icon${showBackground ? " toolbar-btn-active" : ""}`}
+                        title={showBackground ? "Hide bundle background" : "Show bundle background"}
+                    ><Wallpaper size={15} /></button>
+                </ToolbarSection>
+                <span className="toolbar-row-spacer" />
+                <button onClick={onHelp} className="toolbar-btn toolbar-btn-icon" title="Shortcut help"><HelpCircle size={15} /></button>
             </div>
 
-            <div className="toolbar-separator" />
-            <div className="toolbar-group">
-                <div className="toolbar-bundle-select-wrapper">
-                    <select
-                        value={activeBundle}
-                        onChange={(e) => setActiveBundle(e.target.value)}
-                        className="toolbar-select"
-                        title="Active bundle"
-                    >
-                        {bundles.map((b) => <option key={b} value={b}>{b}</option>)}
+            {/* Row 2: adding and styling objects */}
+            <div className="toolbar-row">
+                <ToolbarSection label="Insert">
+                    <button onClick={penActive ? stopDrawing : startDrawing} className={`toolbar-btn toolbar-btn-icon${penActive ? " toolbar-btn-active" : ""}`} disabled={!canvas} title={penActive ? "Stop drawing (Esc)" : "Pen: draw freehand with the stroke color and width"}><PenLine size={15} /></button>
+                    <button onClick={addRectangle} className="toolbar-btn toolbar-btn-icon" title="Add Rectangle"><RectangleHorizontal size={15} /></button>
+                    <button onClick={addText} className="toolbar-btn toolbar-btn-icon" title="Add Text"><Type size={15} /></button>
+                    <button onClick={() => setMediaPickerMode("image")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Add Image from file"><ImageIcon size={15} /></button>
+                    <button onClick={() => setMediaPickerMode("video")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Add Video from file"><Film size={15} /></button>
+                </ToolbarSection>
+                <ToolbarSection label="Style">
+                    <label className="toolbar-label">Fill</label>
+                    <div className="toolbar-presets-dropdown" ref={fillDropdownRef}>
+                        <button className="toolbar-color-swatch" onClick={() => setFillPresetsOpen(o => !o)} disabled={!canvas} title="Fill color">
+                            <span className={swatchClassName(fillColor)} style={{ background: rgbaToString(fillColor) }} />
+                        </button>
+                        {fillPresetsOpen && (
+                            <div className="toolbar-presets-popover">
+                                <RgbaColorPicker color={fillColor} onChange={handleColorChange} />
+                                <button className="toolbar-color-none-btn" onClick={() => { handleColorChange(NO_COLOR); setFillPresetsOpen(false); }}><span className="toolbar-color-none" /> None</button>
+                                <div className="toolbar-color-presets">
+                                    {colorPresets.map((color) => (
+                                        <button key={color} className="toolbar-color-preset" style={{ "--preset-color": color } as React.CSSProperties} onClick={() => { handleColorChange(hexToRgba(color)); setFillPresetsOpen(false); }} title={color} />
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                    <label className="toolbar-label">Stroke</label>
+                    <div className="toolbar-presets-dropdown" ref={strokeDropdownRef}>
+                        <button className="toolbar-color-swatch" onClick={() => setStrokePresetsOpen(o => !o)} disabled={!canvas} title="Stroke color">
+                            <span className={swatchClassName(strokeColor)} style={{ background: rgbaToString(strokeColor) }} />
+                        </button>
+                        {strokePresetsOpen && (
+                            <div className="toolbar-presets-popover">
+                                <RgbaColorPicker color={strokeColor} onChange={handleStrokeColorChange} />
+                                <button className="toolbar-color-none-btn" onClick={() => { handleStrokeColorChange(NO_COLOR); setStrokePresetsOpen(false); }}><span className="toolbar-color-none" /> None</button>
+                                <div className="toolbar-color-presets">
+                                    {colorPresets.map((color) => (
+                                        <button key={color} className="toolbar-color-preset" style={{ "--preset-color": color } as React.CSSProperties} onClick={() => { handleStrokeColorChange(hexToRgba(color)); setStrokePresetsOpen(false); }} title={color} />
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                    <input type="number" min={0} max={100} value={strokeWidth} onChange={(e) => handleStrokeWidthChange(Number(e.target.value))} className="toolbar-number-input" disabled={!canvas} title="Stroke width" />
+                    <label className="toolbar-label">Radius</label>
+                    <input type="number" min={0} max={200} value={borderRadius} onChange={(e) => handleBorderRadiusChange(Number(e.target.value))} className="toolbar-number-input" disabled={!canvas || !radiusEnabled} title="Border radius" />
+                </ToolbarSection>
+                <ToolbarSection label="Text">
+                    <select value={fontFamily} onChange={(e) => handleFontFamily(e.target.value)} className="toolbar-select" disabled={!canvas} title="Font">
+                        {fontFamilies.map(f => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
                     </select>
-                    <ChevronDown size={12} className="toolbar-bundle-chevron" />
-                </div>
-                <button onClick={handleNewBundle} className="toolbar-btn toolbar-btn-icon" title="New bundle"><FolderPlus size={15} /></button>
-                <button onClick={clearCanvas} className="toolbar-btn toolbar-btn-icon " title="New slide"><FilePlus size={15} /></button>
-                <button onClick={handleLoad} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Load slide"><FolderOpen size={15} /></button>
-                <button onClick={handleSave} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Save slide"><Save size={15} /></button>
-                <button onClick={() => setShowOnceOpen(true)} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Show once on display (not saved)"><MonitorUp size={15} /></button>
+                    <button onClick={() => setFontMgrOpen(true)} className="toolbar-btn toolbar-btn-icon" title="Manage fonts"><Settings2 size={15} /></button>
+                    <select value={fontWeight} onChange={(e) => handleFontWeight(e.target.value)} className="toolbar-select" disabled={!canvas} title="Font Weight">
+                        <option value="100">Thin (100)</option>
+                        <option value="200">Extra Light (200)</option>
+                        <option value="300">Light (300)</option>
+                        <option value="normal">Normal (400)</option>
+                        <option value="500">Medium (500)</option>
+                        <option value="600">Semi Bold (600)</option>
+                        <option value="bold">Bold (700)</option>
+                        <option value="800">Extra Bold (800)</option>
+                        <option value="900">Black (900)</option>
+                    </select>
+                    <input type="number" min={6} max={400} value={fontSize} onChange={(e) => handleFontSize(Number(e.target.value))} className="toolbar-number-input" disabled={!canvas} title="Font size" />
+                    <button onClick={handleToggleItalic} className={`toolbar-btn toolbar-btn-icon${italic ? " toolbar-btn-active" : ""}`} disabled={!canvas} title="Italic"><Italic size={15} /></button>
+                    <button onClick={handleToggleUnderline} className={`toolbar-btn toolbar-btn-icon${underline ? " toolbar-btn-active" : ""}`} disabled={!canvas} title="Underline"><Underline size={15} /></button>
+                    <span className="toolbar-section-divider" />
+                    <button onClick={() => handleTextAlign("left")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Align Left"><AlignLeft size={15} /></button>
+                    <button onClick={() => handleTextAlign("center")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Align Center"><AlignCenter size={15} /></button>
+                    <button onClick={() => handleTextAlign("right")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Align Right"><AlignRight size={15} /></button>
+                    <button onClick={() => handleTextAlign("justify")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Justify"><AlignJustify size={15} /></button>
+                </ToolbarSection>
+                <ToolbarSection label="Arrange">
+                    <button onClick={() => handleCenterObject("h")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Center Horizontally"><AlignHorizontalJustifyCenter size={15} /></button>
+                    <button onClick={() => handleCenterObject("v")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Center Vertically"><AlignVerticalJustifyCenter size={15} /></button>
+                    <button onClick={() => handleCenterObject("both")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Center Both"><Crosshair size={15} /></button>
+                    <button onClick={() => handleAlignEdge("left")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Align Left Edges"><AlignStartVertical size={15} /></button>
+                    <button onClick={() => handleAlignEdge("right")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Align Right Edges"><AlignEndVertical size={15} /></button>
+                </ToolbarSection>
+                <ToolbarSection label="Order">
+                    <button onClick={() => canvas && changeSelectionOrder(canvas, "front")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Bring to Front"><ArrowUpToLine size={15} /></button>
+                    <button onClick={() => canvas && changeSelectionOrder(canvas, "forward")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Bring Forward"><ArrowUp size={15} /></button>
+                    <button onClick={() => canvas && changeSelectionOrder(canvas, "backward")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Send Backward"><ArrowDown size={15} /></button>
+                    <button onClick={() => canvas && changeSelectionOrder(canvas, "back")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Send to Back"><ArrowDownToLine size={15} /></button>
+                </ToolbarSection>
+                <ToolbarSection label="Resize">
+                    <button onClick={() => handleFitMedia("fit")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas || !mediaSelected} title="Fit to Screen (image or video)"><Shrink size={15} /></button>
+                    <button onClick={() => handleFitMedia("fill")} className="toolbar-btn toolbar-btn-icon" disabled={!canvas || !mediaSelected} title="Fill Screen (image or video)"><Expand size={15} /></button>
+                </ToolbarSection>
             </div>
         </div>
         {slidePickerOpen && (

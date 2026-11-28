@@ -41,6 +41,7 @@ export default function ShortcutHelpPopup({ onClose, children }: ShortcutHelpPop
                         <p>Ctrl + Z: undo</p>
                         <p>Ctrl + Y / Ctrl + Shift + Z: redo</p>
                         <p>Delete / Backspace: remove selected object</p>
+                        <p>Ctrl + D: duplicate selected object</p>
                         <p>Arrow keys: nudge selected object</p>
                         <p>Ctrl + Arrow: larger nudge</p>
                     </div>
