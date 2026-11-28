@@ -36,6 +36,7 @@ Displays join the room for their display ID and receive:
 | `bundle:meta` | `{ bundle, meta }` | Bundle settings changed. |
 | `announce:show` | `{ line1, line2, color }` | Show a lower-third announcement. |
 | `announce:clear` | — | Remove the announcement. |
+| `display:reload` | — | Reload the page (`location.reload()`). |
 | `streams:assigned` | `{ streams: [{ streamId, streamName, streamSocketId }] }` | The live streams to show, in grid order. Sent on connect and whenever the list changes. An empty list means no stream. |
 | `stream:ended` | `{ streamId }` | The sender stopped. |
 
@@ -58,6 +59,7 @@ Admins join the `admins` room.
 | `announce:show` | `{ displayId, line1, line2, color }` |
 | `announce:showAll` | `{ line1, line2, color }` |
 | `announce:clearAll` | — |
+| `displays:reload` | —: every connected display reloads its page |
 | `stream:show` | `{ streamId, displayId }` |
 | `stream:clear` | `{ displayId, streamId? }`: without `streamId`, removes every stream from the display |
 

@@ -201,6 +201,11 @@ export function useSocket(role: SocketRole, displayId?: string) {
         socketRef.current?.emit("announce:clearAll");
     };
 
+    /** Makes every connected display page reload itself. */
+    const reloadAllDisplays = () => {
+        socketRef.current?.emit("displays:reload");
+    };
+
     return {
         connected,
         state,
@@ -218,6 +223,7 @@ export function useSocket(role: SocketRole, displayId?: string) {
         showAnnouncement,
         showAnnouncementAll,
         clearAnnouncementAll,
+        reloadAllDisplays,
         socketRef,
     };
 }

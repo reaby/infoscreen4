@@ -1111,9 +1111,14 @@ canvas {
     transition: background 0.12s, border-color 0.12s;
 }
 
-.admin-nav-btn:hover {
+.admin-nav-btn:hover:not(:disabled) {
     background: var(--tb-surface);
     border-color: var(--tb-accent-border);
+}
+
+.admin-nav-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
 }
 
 .admin-nav-btn.announce-active {

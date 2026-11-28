@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSocket } from "../hooks/useSocket";
 import {
     Monitor, MonitorOff, Pencil, StepBack, StepForward, Cast,
-    Play, FolderPlus, RefreshCw, Settings, Zap, FilePlus, FolderOpen, LogOut, ChevronRight, Globe, Radio, Clock, Video, ImageIcon, SkipForward, Megaphone
+    Play, FolderPlus, RefreshCw, Settings, Zap, FilePlus, FolderOpen, LogOut, ChevronRight, Globe, Radio, Clock, Video, ImageIcon, SkipForward, Megaphone, RotateCw
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { BundleMeta, BundleSlideEntry } from "../interfaces/BundleMeta";
@@ -117,7 +117,7 @@ export default function AdminDashboard() {
         });
     };
     const [currentUser, setCurrentUser] = useState<string | null>(null);
-    const { connected, state, showSlide, clearSlide, stopCycle, queueNextSlide, updateBundleMeta, activateBundle, updateDisplayConfig, bundleMetaUpdate, showStream, clearStream, showAnnouncement, showAnnouncementAll, clearAnnouncementAll, socketRef } = useSocket("admin");
+    const { connected, state, showSlide, clearSlide, stopCycle, queueNextSlide, updateBundleMeta, activateBundle, updateDisplayConfig, bundleMetaUpdate, showStream, clearStream, showAnnouncement, showAnnouncementAll, clearAnnouncementAll, reloadAllDisplays, socketRef } = useSocket("admin");
     const [bundles, setBundles] = useState<BundleInfo[]>([]);
     const [selectedDisplay, setSelectedDisplay] = useState<string | null>(null);
 
@@ -540,6 +540,12 @@ export default function AdminDashboard() {
         if (!effectiveSelectedDisplay) return;
         if (!await askConfirm(`Blackout ${selectedDisplayConfig?.name ?? "the selected display"}?`)) return;
         clearSlide(effectiveSelectedDisplay);
+    };
+
+    const handleReloadAllDisplays = async () => {
+        const count = state.connectedDisplays;
+        if (!await askConfirm(`Reload all ${count} connected display client${count !== 1 ? "s" : ""}?`)) return;
+        reloadAllDisplays();
     };
 
     const handleNewBundle = async () => {
@@ -1069,6 +1075,14 @@ export default function AdminDashboard() {
                         </button>
                         <button className="admin-nav-btn" onClick={loadBundles} title="Reload bundles">
                             <RefreshCw size={13} />
+                        </button>
+                        <button
+                            className="admin-nav-btn"
+                            onClick={handleReloadAllDisplays}
+                            disabled={state.connectedDisplays === 0}
+                            title="Reload all display clients"
+                        >
+                            <RotateCw size={13} />
                         </button>
                         <button
                             className={`admin-nav-btn ${hasActiveAnnouncement ? "announce-active" : ""}`}

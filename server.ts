@@ -614,6 +614,11 @@ app.prepare().then(() => {
                 emitAdminState();
             });
 
+            // Display pages reload themselves to pick up a new app build or recover a stuck client.
+            socket.on("displays:reload", () => {
+                io?.to("displays").emit("display:reload");
+            });
+
             socket.on("bundle:meta", (data: { bundle: string; meta: Record<string, unknown>; displayId?: string }) => {
                 if (io) {
                     io.emit("bundle:meta", { bundle: data.bundle, meta: data.meta });

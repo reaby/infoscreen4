@@ -156,6 +156,16 @@ export default function DisplayPage({ displayId = "1" }: DisplayPageProps) {
         };
     }, [connected, socketRef]);
 
+    // Remote reload requested from the admin panel
+    useEffect(() => {
+        const socket = socketRef.current;
+        if (!socket) return;
+
+        const onReload = () => window.location.reload();
+        socket.on("display:reload", onReload);
+        return () => { socket.off("display:reload", onReload); };
+    }, [connected, socketRef]);
+
     return (
         <div className="display-root" onDoubleClick={toggleFullscreen}>
             {!shown.slide && streams.length === 0 && (
