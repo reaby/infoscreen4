@@ -30,7 +30,7 @@ Displays join the room for their display ID and receive:
 
 | Event | Payload | Description |
 |:--|:--|:--|
-| `slide:show` | `{ bundle, slide, duration, json, bundleMeta, transition }` | Show a slide. `json` is the Fabric.js data for editor slides. |
+| `slide:show` | `{ bundle, slide, duration, json, bundleMeta, transition, temporary? }` | Show a slide. `json` is the Fabric.js data for editor slides. `temporary` marks a one-off slide that exists only in server memory. |
 | `slide:clear` | — | Blackout. |
 | `display:state:sync` | display state | Current state for this display. |
 | `bundle:meta` | `{ bundle, meta }` | Bundle settings changed. |
@@ -48,6 +48,7 @@ Admins join the `admins` room.
 | Event | Payload |
 |:--|:--|
 | `slide:show` | `{ displayId, bundle, slide, duration }` |
+| `slide:showTemporary` | `{ displayId, bundle, json, duration }`: shows unsaved Fabric.js `json` with `bundle`'s settings. After `duration` seconds the display returns to the interrupted slide; `0` keeps it until something else is shown. Acknowledged with `{ ok }`. |
 | `slide:clear` | `{ displayId }` |
 | `cycle:stop` | `{ displayId }` |
 | `cycle:queueNext` | `{ displayId, slideId \| null }` |

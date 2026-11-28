@@ -499,12 +499,14 @@ export default function AdminDashboard() {
 
     // Remembers what was last on air so "Resume cycle" can bring it back after a blackout.
     const [lastLive, setLastLive] = useState<(PendingTake & { display: string }) | null>(null);
+    // A one-off slide from the editor is not in any bundle, so it can't be resumed from.
+    const liveBundleSlide = selectedDisplayState?.temporary ? null : selectedDisplayState;
     useEffect(() => {
-        if (!selectedDisplayState || !effectiveSelectedDisplay) return;
-        const { bundle, slide } = selectedDisplayState;
+        if (!liveBundleSlide || !effectiveSelectedDisplay) return;
+        const { bundle, slide } = liveBundleSlide;
         defer(() => setLastLive({ display: effectiveSelectedDisplay, bundle, slide }));
-    }, [selectedDisplayState, effectiveSelectedDisplay]);
-    const resumeTarget: PendingTake | null = selectedDisplayState
+    }, [liveBundleSlide, effectiveSelectedDisplay]);
+    const resumeTarget: PendingTake | null = liveBundleSlide
         ?? (lastLive?.display === effectiveSelectedDisplay ? lastLive : null);
 
     const handleTake = useCallback(() => {
@@ -902,7 +904,9 @@ export default function AdminDashboard() {
     const liveEntry = selectedDisplayState
         ? liveBundleMeta.slides?.find((s) => s.id === selectedDisplayState.slide)
         : undefined;
-    const liveSlideTitle = selectedDisplayState ? titleOf(liveEntry, selectedDisplayState.slide) : null;
+    const liveSlideTitle = !selectedDisplayState
+        ? null
+        : selectedDisplayState.temporary ? "Temporary slide" : titleOf(liveEntry, selectedDisplayState.slide);
     const displayName = selectedDisplayConfig?.name ?? "Display";
     const previewIsLive = !!selectedBundle && !!selectedSlide && isActive(selectedBundle, selectedSlide);
     const previewPosition = selectedSlide ? eligibleSlides.indexOf(selectedSlide) : -1;

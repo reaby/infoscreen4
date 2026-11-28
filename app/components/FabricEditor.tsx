@@ -19,6 +19,10 @@ const isEditableTarget = (target: EventTarget | null): boolean =>
     target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
+// Selection frame colors: a bright accent readable on both dark and light slide backgrounds.
+const SELECTION_ACCENT = "#ff8a00";
+const SELECTION_FILL = "rgba(255, 138, 0, 0.12)";
+
 // Each undo step holds a full copy of the slide JSON.
 const MAX_HISTORY = 100;
 
@@ -276,16 +280,22 @@ export default function FabricEditor({ initialBundle, initialSlide }: { initialB
         const canvas = new fabric.Canvas(canvasRef.current, {
             backgroundColor: "transparent",
             selection: true,
+            selectionColor: SELECTION_FILL,
+            selectionBorderColor: SELECTION_ACCENT,
+            selectionLineWidth: 1.5,
         });
 
         document.fonts.ready.then(() => refreshTextMetrics(canvas));
 
+        // Solid accent handles with a white outline stay visible on dark and light slides alike.
         fabric.InteractiveFabricObject.ownDefaults = {
             ...fabric.InteractiveFabricObject.ownDefaults,
-            cornerStrokeColor: '#123',
-            transparentCorners: true,
+            borderColor: SELECTION_ACCENT,
+            borderScaleFactor: 2,
+            cornerColor: SELECTION_ACCENT,
+            cornerStrokeColor: "#ffffff",
+            transparentCorners: false,
             padding: 0,
-            borderColor: "#123",
         };
 
         resizeCanvasToContainer(canvas);

@@ -20,6 +20,7 @@ export interface ActiveSlide {
     json?: object | null;
     bundleMeta?: unknown;
     transition?: TransitionConfig;
+    temporary?: boolean; // a one-off slide pushed from the editor, not stored in any bundle
 }
 
 export interface BundleMetaUpdate {
@@ -147,6 +148,15 @@ export function useSocket(role: SocketRole, displayId?: string) {
         socketRef.current?.emit("slide:show", { displayId, ...slide });
     };
 
+    /** Shows unsaved slide content once; duration in seconds, 0 keeps it until something else is shown. */
+    const showTemporarySlide = async (displayId: string, bundle: string, json: object, duration: number) => {
+        const socket = socketRef.current;
+        if (!socket) throw new Error("Not connected");
+        const result: { ok: boolean } = await socket.timeout(5000)
+            .emitWithAck("slide:showTemporary", { displayId, bundle, json, duration });
+        if (!result.ok) throw new Error("The server rejected the slide");
+    };
+
     const clearSlide = (displayId: string) => {
         socketRef.current?.emit("slide:clear", { displayId });
     };
@@ -195,6 +205,7 @@ export function useSocket(role: SocketRole, displayId?: string) {
         connected,
         state,
         showSlide,
+        showTemporarySlide,
         clearSlide,
         stopCycle,
         queueNextSlide,

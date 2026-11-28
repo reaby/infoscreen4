@@ -18,7 +18,7 @@ The editor (`/admin/editor`) is a visual canvas built on Fabric.js. Slides are s
 
 | Group | Tools |
 |:--|:--|
-| **File** | New slide, Load slide, Save slide, Back to admin |
+| **File** | New slide, Load slide, Save slide, Show once on display, Back to admin |
 | **Insert** | Add Text, Add Rectangle, Add Image from file, Add Video from file |
 | **Text** | Font, Font size, Font weight, Italic, Underline, Align left / center / right / justify |
 | **Style** | Fill color, Stroke color, Stroke width, Border radius |
@@ -29,6 +29,15 @@ The editor (`/admin/editor`) is a visual canvas built on Fabric.js. Slides are s
 
 {: .tip }
 Editor slides are shared. If a slide is used in several bundles, saving it changes it in all of them.
+
+## Show once on display
+
+**Show once on display** (the monitor button next to **Save slide**) puts the canvas on a display as it is now, without saving it. Pick the display and how many seconds to show it:
+
+- With a duration, the display goes back to the slide it was showing afterwards, and carries on cycling if it was cycling.
+- With `0`, the slide stays until you show another slide, activate a bundle or black out the display in the admin. **Resume cycle** returns to the slide it interrupted.
+
+The slide is kept in server memory only, so it disappears when the server restarts. It uses the size and background of the bundle selected in the editor toolbar.
 
 ## Keyboard shortcuts
 

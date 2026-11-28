@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import * as fabric from "fabric";
 import { RgbaColorPicker } from "react-colorful";
 import type { RgbaColor } from "react-colorful";
-import { AlignLeft, AlignCenter, AlignRight, AlignJustify, AlignHorizontalJustifyCenter, AlignVerticalJustifyCenter, Crosshair, AlignStartVertical, AlignEndVertical, Undo2, Redo2, Italic, Underline, RectangleHorizontal, Type, ZoomIn, ZoomOut, Maximize2, HelpCircle, Trash2, Save, FolderOpen, FilePlus, ChevronDown, ImageIcon, Film, ArrowLeft, FolderPlus } from "lucide-react";
+import { AlignLeft, AlignCenter, AlignRight, AlignJustify, AlignHorizontalJustifyCenter, AlignVerticalJustifyCenter, Crosshair, AlignStartVertical, AlignEndVertical, Undo2, Redo2, Italic, Underline, RectangleHorizontal, Type, ZoomIn, ZoomOut, Maximize2, HelpCircle, Trash2, Save, FolderOpen, FilePlus, ChevronDown, ImageIcon, Film, ArrowLeft, FolderPlus, MonitorUp } from "lucide-react";
 import SlidePickerModal from "./SlidePickerModal";
 import FileManagerDialog from "./FileManagerDialog";
 import FontManagerDialog from "./FontManagerDialog";
+import ShowOnceDialog from "./ShowOnceDialog";
 import { loadFabricJsonSafely, sanitizeCanvasJson } from "./fabricLoadHelpers";
 import { FabricVideo } from "./FabricVideo";
 import { useFontRegistry } from "../hooks/useFontRegistry";
@@ -53,6 +54,7 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
     const [activeBundle, setActiveBundle] = useState(initialBundle ?? "default");
     const [slidePickerOpen, setSlidePickerOpen] = useState(false);
     const [mediaPickerMode, setMediaPickerMode] = useState<"image" | "video" | null>(null);
+    const [showOnceOpen, setShowOnceOpen] = useState(false);
     const [bundleSize, setBundleSize] = useState({ width: 1920, height: 1080 });
 
     const isVideoFile = (name: string) => /\.(mp4|webm|ogg)$/i.test(name);
@@ -658,6 +660,7 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
                 <button onClick={clearCanvas} className="toolbar-btn toolbar-btn-icon " title="New slide"><FilePlus size={15} /></button>
                 <button onClick={handleLoad} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Load slide"><FolderOpen size={15} /></button>
                 <button onClick={handleSave} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Save slide"><Save size={15} /></button>
+                <button onClick={() => setShowOnceOpen(true)} className="toolbar-btn toolbar-btn-icon" disabled={!canvas} title="Show once on display (not saved)"><MonitorUp size={15} /></button>
             </div>
         </div>
         {slidePickerOpen && (
@@ -672,6 +675,13 @@ export default function Toolbar({ canvas, onZoomIn, onZoomOut, onActualZoom, onR
                 basePath={mediaPickerMode === "image" ? "/api/files/images" : "/api/files/videos"}
                 onSelect={(filename) => { handleMediaSelect(filename).catch(() => {}); }}
                 onClose={() => setMediaPickerMode(null)}
+            />
+        )}
+        {showOnceOpen && canvas && (
+            <ShowOnceDialog
+                bundle={activeBundle}
+                getSlideJson={() => sanitizeCanvasJson(canvas.toJSON())}
+                onClose={() => setShowOnceOpen(false)}
             />
         )}
         {fontMgrOpen && (

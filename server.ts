@@ -30,6 +30,7 @@ interface ActiveSlide {
     bundle: string;
     slide: string;
     duration: number; // seconds, <=0 = manual
+    temporary?: boolean; // a one-off slide pushed from the editor, never stored on disk
 }
 
 interface ServerState {
@@ -68,6 +69,17 @@ interface DisplayAnnouncement {
     color: string;
 }
 const displayAnnouncements: Record<string, DisplayAnnouncement | null> = {};
+
+// One-off slides: shown once from memory, then the display returns to what it was showing.
+interface TemporarySlide {
+    slideId: string;
+    json: object;
+    resumeTo: ActiveSlide | null; // what the one-off slide interrupted
+    resumeCycling: boolean;
+    timer: ReturnType<typeof setTimeout> | null;
+}
+const temporarySlides = new Map<string, TemporarySlide>(); // displayId → its one-off slide
+let temporarySlideCounter = 0;
 
 // WebRTC streaming state
 interface StreamInfo {
@@ -141,10 +153,19 @@ function resolveSlideTransition(bundle: string, slideId: string): TransitionConf
     return resolveTransition(entry?.transition, meta.defaultTransition);
 }
 
+function findTemporarySlideJson(slideId: string): object | null {
+    for (const temporary of temporarySlides.values()) {
+        if (temporary.slideId === slideId) return temporary.json;
+    }
+    return null;
+}
+
 function enrichSlideData(slide: ActiveSlide): EnrichedSlide {
     return {
         ...slide,
-        json: bundleManager.getSlideJson(slide.bundle, slide.slide),
+        json: slide.temporary
+            ? findTemporarySlideJson(slide.slide)
+            : bundleManager.getSlideJson(slide.bundle, slide.slide),
         bundleMeta: bundleManager.getMeta(slide.bundle),
         transition: resolveSlideTransition(slide.bundle, slide.slide),
     };
@@ -195,6 +216,9 @@ function normalizeDisplayKeys() {
     }
     for (const key of Object.keys(displayAnnouncements)) {
         if (!validIds.has(key)) delete displayAnnouncements[key];
+    }
+    for (const key of [...temporarySlides.keys()]) {
+        if (!validIds.has(key)) discardTemporarySlide(key);
     }
     for (const conf of displayConfigs) {
         if (!(conf.id in displayStates)) displayStates[conf.id] = null;
@@ -309,6 +333,52 @@ function startCycle(displayId: string, initial: ActiveSlide) {
         displayCycleTimers[displayId] = setTimeout(tick, nextDelay * 1000);
     };
     displayCycleTimers[displayId] = setTimeout(tick, initialDelay * 1000);
+}
+
+/** Forgets the display's one-off slide and cancels its return; the screen itself is left as is. */
+function discardTemporarySlide(displayId: string) {
+    const temporary = temporarySlides.get(displayId);
+    if (!temporary) return;
+    if (temporary.timer) clearTimeout(temporary.timer);
+    temporarySlides.delete(displayId);
+}
+
+/**
+ * Puts an unsaved slide on the display, interrupting whatever it shows. With a duration the
+ * display returns to the interrupted slide (and its cycle) afterwards; without, it stays until
+ * an admin shows something else.
+ */
+function showTemporarySlide(displayId: string, bundle: string, json: object, duration: number) {
+    const previous = temporarySlides.get(displayId);
+    // Replacing a one-off slide still returns to what the first one interrupted.
+    const resumeTo = previous ? previous.resumeTo : displayStates[displayId] ?? null;
+    const resumeCycling = previous ? previous.resumeCycling : !!displayCycleTimers[displayId];
+    discardTemporarySlide(displayId);
+    stopCycle(displayId);
+
+    const slideId = `temporary-${++temporarySlideCounter}`;
+    const timer = duration > 0 ? setTimeout(() => resumeAfterTemporarySlide(displayId), duration * 1000) : null;
+    temporarySlides.set(displayId, { slideId, json, resumeTo, resumeCycling, timer });
+    displayStates[displayId] = { bundle, slide: slideId, duration, temporary: true };
+    broadcastActiveSlide(displayId);
+    emitAdminState();
+}
+
+function resumeAfterTemporarySlide(displayId: string) {
+    const temporary = temporarySlides.get(displayId);
+    if (!temporary) return;
+    discardTemporarySlide(displayId);
+
+    const { resumeTo, resumeCycling } = temporary;
+    displayStates[displayId] = resumeTo;
+    if (!resumeTo) {
+        io?.to(displayRoom(displayId)).emit("slide:clear");
+    } else if (resumeCycling) {
+        startCycle(displayId, { ...resumeTo, duration: getBundleBaseDuration(resumeTo.bundle) });
+    } else {
+        broadcastActiveSlide(displayId);
+    }
+    emitAdminState();
 }
 
 function isMultiview(displayId: string): boolean {
@@ -467,6 +537,7 @@ app.prepare().then(() => {
 
             socket.on("slide:show", (data: ActiveSlide & { displayId: string }) => {
                 const targetId = ensureDisplayId(data.displayId);
+                discardTemporarySlide(targetId);
                 displayStates[targetId] = { bundle: data.bundle, slide: data.slide, duration: data.duration };
                 displayQueuedNext[targetId] = null;
                 persistActiveBundle(targetId, data.bundle);
@@ -474,8 +545,21 @@ app.prepare().then(() => {
                 emitAdminState();
             });
 
+            socket.on("slide:showTemporary", (
+                data: { displayId: string; bundle: string; json: object; duration: number },
+                ack?: (result: { ok: boolean }) => void,
+            ) => {
+                const valid = typeof data?.bundle === "string" && !!data.bundle && !!data.json && typeof data.json === "object";
+                if (valid) {
+                    const duration = Number.isFinite(data.duration) && data.duration > 0 ? data.duration : 0;
+                    showTemporarySlide(ensureDisplayId(data.displayId), data.bundle, data.json, duration);
+                }
+                ack?.({ ok: valid });
+            });
+
             socket.on("slide:clear", (data: { displayId: string }) => {
                 const targetId = ensureDisplayId(data.displayId);
+                discardTemporarySlide(targetId);
                 stopCycle(targetId);
                 displayStates[targetId] = null;
                 displayQueuedNext[targetId] = null;
@@ -545,6 +629,7 @@ app.prepare().then(() => {
                 displayQueuedNext[targetId] = null;
                 const slides = getBundleSlides(bundle);
                 if (slides.length > 0) {
+                    discardTemporarySlide(targetId);
                     // startCycle applies the first slide's own duration on top of the bundle default.
                     displayStates[targetId] = { bundle, slide: slides[0].id, duration: getBundleBaseDuration(bundle) };
                     startCycle(targetId, displayStates[targetId]!);
